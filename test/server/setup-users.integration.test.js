@@ -1305,7 +1305,7 @@ test("internal invitation registration can use an external global-store transact
     role: "editor",
     status: "pending",
     invited_by_account_id: "owner_account",
-    expires_at: "2026-12-01T00:00:00.000Z"
+    expires_at: "2099-12-01T00:00:00.000Z"
   };
   const repo = {
     accounts: {
@@ -1449,7 +1449,7 @@ test("trusted external login can use an external global-store transaction", asyn
       role: "manager",
       status: "pending",
       invited_by_account_id: "owner_account",
-      expires_at: "2026-12-01T00:00:00.000Z"
+      expires_at: "2099-12-01T00:00:00.000Z"
     };
     const repo = {
       accounts: {
@@ -1708,7 +1708,7 @@ test("provider callback completion can use external global-store transactions", 
     id: "oauth_state_1",
     account_id: "admin_account",
     code_verifier: "verifier",
-    expires_at: "2026-12-01T00:00:00.000Z",
+    expires_at: "2099-12-01T00:00:00.000Z",
     nonce: "nonce",
     provider_id: "github",
     purpose: "link",
