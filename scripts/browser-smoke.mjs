@@ -223,6 +223,19 @@ async function selectTab(page, tabId, selector) {
   await page.locator(selector).waitFor({ state: "visible" });
 }
 
+// Saving or importing re-fetches everything and then replaces the whole legacy
+// page once. The API response arrives before that redraw, and "networkidle" is
+// already satisfied from the initial load, so wait for the old page element to
+// be detached. Otherwise the redraw collapses sections the next step has opened.
+async function waitForPageRedraw(page, action) {
+  const previous = await page.locator("[data-cashflow-page]").elementHandle();
+  const result = await action();
+  await page.waitForFunction(element => !element.isConnected, previous);
+  await previous.dispose();
+  await waitForPage(page);
+  return result;
+}
+
 async function openAllSettingsSections(page) {
   await selectTab(page, "settings", "[data-cashflow-settings-tab]");
   await page.locator("[data-cashflow-settings-tab] details").evaluateAll(items => {
@@ -540,10 +553,9 @@ async function assertBudgetManagerAndSharing(page, baseUrl, userId, sessionAuth)
 async function assertSettingsSave(page, baseUrl, userId, sessionAuth) {
   await openAllSettingsSections(page);
   await page.locator('input[name="future_periods"]').fill("6");
-  await waitForApiResponse(page, "/api/settings", () =>
+  await waitForPageRedraw(page, () => waitForApiResponse(page, "/api/settings", () =>
     page.locator("[data-cashflow-settings-form] button[type='submit']").click()
-  );
-  await waitForPage(page);
+  ));
 
   const snapshot = await apiJson(baseUrl, userId, "/api", {}, sessionAuth);
   assert.equal(snapshot.settings.future_periods, 6);
@@ -632,10 +644,9 @@ async function assertDataPortability(page, baseUrl, userId, sessionAuth) {
   await uploadFile(page, "[data-cashflow-full-import-file]", "smoke-replace.json", "application/json", exportText);
   await page.locator("[data-cashflow-full-import-mode]").selectOption("replace");
   page.once("dialog", dialog => dialog.accept());
-  await waitForApiResponse(page, "/api/import/full", () =>
+  await waitForPageRedraw(page, () => waitForApiResponse(page, "/api/import/full", () =>
     page.locator("[data-cashflow-import-full]").click()
-  );
-  await waitForRefreshSettle(page);
+  ));
   assert.equal((await apiJson(baseUrl, userId, "/api", {}, sessionAuth)).oneOffs.some(row => row.name === "Smoke replace marker"), false);
 
   await openAllSettingsSections(page);
@@ -668,8 +679,9 @@ async function assertDataPortability(page, baseUrl, userId, sessionAuth) {
     } finally { page.off('request', submitted); }
   } else {
     page.once("dialog", dialog => dialog.accept());
-    await waitForApiResponse(page, "/api/import/full", () => page.locator("[data-cashflow-import-full]").click());
-    await waitForRefreshSettle(page);
+    await waitForPageRedraw(page, () => waitForApiResponse(page, "/api/import/full", () =>
+      page.locator("[data-cashflow-import-full]").click()
+    ));
     assert.ok((await apiJson(baseUrl, userId, "/api", {}, sessionAuth)).oneOffs.some(row => row.id === mergeId));
   }
 
@@ -677,20 +689,18 @@ async function assertDataPortability(page, baseUrl, userId, sessionAuth) {
   const appendCsv = "name,type,amount,currency,date\nSmoke CSV append,income,11,PLN,2099-04-01";
   await uploadFile(page, "[data-cashflow-oneoff-csv-file]", "smoke-append.csv", "text/csv", appendCsv);
   page.once("dialog", dialog => dialog.dismiss());
-  await waitForApiResponse(page, "/api/import/one-offs-csv", () =>
+  await waitForPageRedraw(page, () => waitForApiResponse(page, "/api/import/one-offs-csv", () =>
     page.locator("[data-cashflow-import-oneoff-csv]").click()
-  );
-  await waitForRefreshSettle(page);
+  ));
   assert.ok((await apiJson(baseUrl, userId, "/api", {}, sessionAuth)).oneOffs.some(row => row.name === "Smoke CSV append"));
 
   await openAllSettingsSections(page);
   const replaceCsv = "name,type,amount,currency,date\nSmoke CSV replacement,income,12,PLN,2099-05-01";
   await uploadFile(page, "[data-cashflow-oneoff-csv-file]", "smoke-replace.csv", "text/csv", replaceCsv);
   page.once("dialog", dialog => dialog.accept());
-  await waitForApiResponse(page, "/api/import/one-offs-csv", () =>
+  await waitForPageRedraw(page, () => waitForApiResponse(page, "/api/import/one-offs-csv", () =>
     page.locator("[data-cashflow-import-oneoff-csv]").click()
-  );
-  await waitForRefreshSettle(page);
+  ));
   const replaced = await apiJson(baseUrl, userId, "/api", {}, sessionAuth);
   assert.ok(replaced.oneOffs.some(row => row.name === "Smoke CSV replacement"));
   assert.equal(replaced.oneOffs.some(row => row.name === "Smoke CSV append"), false);
