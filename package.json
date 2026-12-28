@@ -44,7 +44,7 @@
     "beta:build": "npm --prefix frontend-beta run build"
   },
   "dependencies": {
-    "argon2": "^0.45.2",
+    "argon2": "^0.45.3",
     "better-sqlite3": "^10.1.0",
     "dotenv": "^17.4.2",
     "express": "^5.3.0",
@@ -54,6 +54,6 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "playwright": "^1.66.0"
+    "playwright": "^1.66.1"
   }
 }
